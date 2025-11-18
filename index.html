@@ -1,0 +1,663 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<title>Geoportal con Etiquetas</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css" />
+<script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+<style>
+  body { margin: 0; padding: 0; }
+  #map { height: 100vh; width: 100%; }
+  #panel {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    background: white;
+    padding: 10px;
+    border: 2px solid #333;
+    border-radius: 5px;
+    z-index: 9999;
+    font-family: Arial, sans-serif;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.3);
+  }
+  #panel label {
+    display: block;
+    margin: 5px 0;
+    cursor: pointer;
+  }
+  #idPozoBox {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    background: #ffeb3b;
+    padding: 10px 15px;
+    border: 2px solid #000;
+    border-radius: 5px;
+    font-weight: bold;
+    z-index: 9999;
+    font-family: Arial, sans-serif;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.3);
+  }
+  #searchBox {
+    position: absolute;
+    bottom: 20px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: white;
+    padding: 10px 15px;
+    border: 2px solid #333;
+    border-radius: 5px;
+    z-index: 9999;
+    font-family: Arial, sans-serif;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.3);
+    display: flex;
+    gap: 10px;
+    align-items: center;
+  }
+  #searchInput {
+    padding: 5px 10px;
+    border: 1px solid #ccc;
+    border-radius: 3px;
+    font-size: 14px;
+    width: 200px;
+  }
+  #searchButton {
+    padding: 5px 15px;
+    background: #2196F3;
+    color: white;
+    border: none;
+    border-radius: 3px;
+    cursor: pointer;
+    font-weight: bold;
+  }
+  #searchButton:hover {
+    background: #1976D2;
+  }
+  #searchResult {
+    font-size: 12px;
+    color: #d32f2f;
+  }
+  #formBox {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    background: white;
+    padding: 20px;
+    border: 2px solid #333;
+    border-radius: 8px;
+    z-index: 10000;
+    font-family: Arial, sans-serif;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.4);
+    width: 400px;
+    max-height: 80vh;
+    overflow-y: auto;
+    display: none;
+  }
+  #formBox h3 {
+    margin-top: 0;
+    color: #333;
+  }
+  #formBox label {
+    display: block;
+    margin-top: 12px;
+    font-weight: bold;
+    color: #555;
+  }
+  #formBox input, #formBox select, #formBox textarea {
+    width: 100%;
+    padding: 8px;
+    margin-top: 5px;
+    border: 1px solid #ccc;
+    border-radius: 4px;
+    font-size: 14px;
+    box-sizing: border-box;
+  }
+  #formBox textarea {
+    resize: vertical;
+    min-height: 80px;
+  }
+  #formBox .button-group {
+    display: flex;
+    gap: 10px;
+    margin-top: 20px;
+  }
+  #formBox button {
+    flex: 1;
+    padding: 10px;
+    border: none;
+    border-radius: 4px;
+    cursor: pointer;
+    font-weight: bold;
+    font-size: 14px;
+  }
+  #submitReporte {
+    background: #4CAF50;
+    color: white;
+  }
+  #submitReporte:hover {
+    background: #45a049;
+  }
+  #cancelReporte {
+    background: #f44336;
+    color: white;
+  }
+  #cancelReporte:hover {
+    background: #da190b;
+  }
+  #getLocationBtn {
+    background: #2196F3;
+    color: white;
+    margin-top: 5px;
+  }
+  #getLocationBtn:hover {
+    background: #1976D2;
+  }
+  #clickMapBtn {
+    background: #9C27B0;
+    color: white;
+    margin-top: 5px;
+  }
+  #clickMapBtn:hover {
+    background: #7B1FA2;
+  }
+  #clickMapBtn.active {
+    background: #4CAF50;
+    animation: pulse 1s infinite;
+  }
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.7; }
+  }
+  #openFormBtn {
+    position: absolute;
+    top: 120px;
+    left: 10px;
+    background: #FF9800;
+    color: white;
+    padding: 10px 15px;
+    border: none;
+    border-radius: 5px;
+    cursor: pointer;
+    font-weight: bold;
+    z-index: 9999;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.3);
+  }
+  #openFormBtn:hover {
+    background: #F57C00;
+  }
+  .status-message {
+    margin-top: 10px;
+    padding: 10px;
+    border-radius: 4px;
+    display: none;
+  }
+  .status-success {
+    background: #d4edda;
+    color: #155724;
+    border: 1px solid #c3e6cb;
+  }
+  .status-error {
+    background: #f8d7da;
+    color: #721c24;
+    border: 1px solid #f5c6cb;
+  }
+  .pozo-label {
+    background: white;
+    border: 1px solid #333;
+    border-radius: 3px;
+    padding: 2px 5px;
+    font-size: 11px;
+    font-weight: bold;
+    font-family: Arial, sans-serif;
+    white-space: nowrap;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.3);
+  }
+</style>
+</head>
+<body>
+
+<div id="panel">
+  <label><input type="checkbox" id="lyrAcuif" checked> Apan Aquifer</label>
+  <label><input type="checkbox" id="lyrGModelo" checked> Grupo Modelo</label>
+  <label><input type="checkbox" id="lyrPozos" checked> Pozos Propuestos</label>
+  <label><input type="checkbox" id="lyrEtiquetas" checked> Etiquetas ID</label>
+  <label><input type="checkbox" id="lyrReportes" checked> Reportes</label>
+</div>
+
+<button id="openFormBtn">📝 Nuevo Reporte</button>
+
+<div id="formBox">
+  <h3>📋 Enviar Reporte</h3>
+  <form id="reporteForm">
+    <label for="nombre">Nombre:</label>
+    <input type="text" id="nombre" name="nombre" required placeholder="Ej: Juan Pérez">
+    
+    <label for="tipo_requerimiento">Tipo de Requerimiento:</label>
+    <select id="tipo_requerimiento" name="tipo_requerimiento" required>
+      <option value="">Selecciona una opción</option>
+      <option value="Mantenimiento">Mantenimiento</option>
+      <option value="Emergencia">Emergencia</option>
+      <option value="Inspección">Inspección</option>
+      <option value="Reparación">Reparación</option>
+      <option value="Consulta">Consulta</option>
+      <option value="Otro">Otro</option>
+    </select>
+    
+    <label for="comentarios">Comentarios:</label>
+    <textarea id="comentarios" name="comentarios" placeholder="Describe el reporte..."></textarea>
+    
+    <label for="latitud">Latitud:</label>
+    <input type="number" id="latitud" name="latitud" step="any" required placeholder="19.7128">
+    
+    <label for="longitud">Longitud:</label>
+    <input type="number" id="longitud" name="longitud" step="any" required placeholder="-98.9840">
+    
+    <button type="button" id="getLocationBtn">📍 Usar Mi Ubicación</button>
+    <button type="button" id="clickMapBtn">🗺️ Seleccionar en el Mapa</button>
+    
+    <div id="statusMessage" class="status-message"></div>
+    
+    <div class="button-group">
+      <button type="submit" id="submitReporte">Enviar Reporte</button>
+      <button type="button" id="cancelReporte">Cancelar</button>
+    </div>
+  </form>
+</div>
+
+<div id="idPozoBox">id_pozo: —</div>
+
+<div id="searchBox">
+  <label for="searchInput"><b>Buscar Pozo:</b></label>
+  <input type="text" id="searchInput" placeholder="Ingresa id_pozo...">
+  <button id="searchButton">Buscar</button>
+  <span id="searchResult"></span>
+</div>
+
+<div id="map"></div>
+
+<script>
+const SUPABASE_URL = "https://atlxyzlonvnqfcbdhriz.supabase.co";
+const SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImF0bHh5emxvbnZucWZjYmRocml6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjMyNDAzMDcsImV4cCI6MjA3ODgxNjMwN30.e-bKIbx60aqEKFWMb2vABfH47l08XGgOU3hA-3hz7Jw";
+
+const TABLE_ACUIFERO = "Apan Aquifer";
+const TABLE_GRUPO_MODELO = "Grupo Modelo";
+const TABLE_POZOS = "pozos_propuestos";
+const TABLE_REPORTES = "reportes";
+
+async function fetchGeoJSON(table) {
+    const url = `${SUPABASE_URL}/rest/v1/${encodeURIComponent(table)}?select=*&limit=5000`;
+    const res = await fetch(url, {
+        headers: { "apikey": SUPABASE_KEY, "Authorization": "Bearer " + SUPABASE_KEY }
+    });
+    const rows = await res.json();
+    return {
+        type: "FeatureCollection",
+        features: rows.map(r => ({ type: "Feature", geometry: r.geom, properties: r }))
+    };
+}
+
+function propsToHTML(props) {
+    let html = "<b>Atributos:</b><br>";
+    for (const k in props) if (k !== "geom") html += `<b>${k}</b>: ${props[k]}<br>`;
+    return html;
+}
+
+const map = L.map("map").setView([19.4, -98.4], 8);
+L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    attribution: '© OpenStreetMap contributors'
+}).addTo(map);
+
+let layerAcuif = L.layerGroup();
+let layerGModelo = L.layerGroup();
+let layerPozos = L.layerGroup();
+let layerEtiquetas = L.layerGroup();
+let layerReportes = L.layerGroup();
+let pozosData = null; // Para guardar los datos de pozos
+let isSelectingLocation = false; // Para controlar el modo de selección
+let tempMarker = null; // Marcador temporal para la ubicación seleccionada
+
+async function loadLayers() {
+    const acuif = await fetchGeoJSON(TABLE_ACUIFERO);
+    layerAcuif = L.geoJSON(acuif, {
+        color: "blue", 
+        weight: 2,
+        fillOpacity: 0.1,
+        onEachFeature: (f, layer) => layer.bindPopup(propsToHTML(f.properties))
+    }).addTo(map);
+
+    const gmodelo = await fetchGeoJSON(TABLE_GRUPO_MODELO);
+    layerGModelo = L.geoJSON(gmodelo, {
+        color: "green", 
+        weight: 2,
+        fillOpacity: 0.1,
+        onEachFeature: (f, layer) => layer.bindPopup(propsToHTML(f.properties))
+    }).addTo(map);
+
+    const pozos = await fetchGeoJSON(TABLE_POZOS);
+    pozosData = pozos; // Guardar datos para búsqueda
+    
+    // Capa de puntos
+    layerPozos = L.geoJSON(pozos, {
+        pointToLayer: (f, latlng) => L.circleMarker(latlng, { 
+            radius: 6, 
+            color: "#d32f2f", 
+            fillColor: "#ff5252",
+            fillOpacity: 0.8,
+            weight: 2
+        }),
+        onEachFeature: (f, layer) => {
+            layer.bindPopup(propsToHTML(f.properties));
+            layer.on("click", () => {
+                const idPozo = f.properties.id_pozo || "sin ID";
+                document.getElementById("idPozoBox").innerHTML = "id_pozo: " + idPozo;
+            });
+        }
+    }).addTo(map);
+
+    // Capa de etiquetas
+    layerEtiquetas = L.layerGroup();
+    pozos.features.forEach(feature => {
+        if (feature.geometry && feature.geometry.coordinates) {
+            const coords = feature.geometry.coordinates;
+            const latlng = [coords[1], coords[0]]; // GeoJSON usa [lng, lat]
+            const idPozo = feature.properties.id_pozo || "sin ID";
+            
+            const label = L.marker(latlng, {
+                icon: L.divIcon({
+                    className: 'pozo-label',
+                    html: idPozo,
+                    iconSize: [60, 20],
+                    iconAnchor: [-10, 10]
+                })
+            });
+            
+            layerEtiquetas.addLayer(label);
+        }
+    });
+    layerEtiquetas.addTo(map);
+}
+
+async function loadReportes() {
+    const reportes = await fetchGeoJSON(TABLE_REPORTES);
+    
+    // Limpiar capa anterior
+    layerReportes.clearLayers();
+    
+    // Agregar nuevos reportes
+    L.geoJSON(reportes, {
+        pointToLayer: (f, latlng) => L.circleMarker(latlng, { 
+            radius: 7, 
+            color: "#FF6F00", 
+            fillColor: "#FFA726",
+            fillOpacity: 0.8,
+            weight: 2
+        }),
+        onEachFeature: (f, layer) => {
+            const props = f.properties;
+            const popupContent = `
+                <b>📋 Reporte #${props.id}</b><br>
+                <b>Nombre:</b> ${props.nombre}<br>
+                <b>Tipo:</b> ${props.tipo_requerimiento}<br>
+                <b>Comentarios:</b> ${props.comentarios || 'N/A'}<br>
+                <b>Fecha:</b> ${new Date(props.fecha_creacion).toLocaleString()}<br>
+                <b>Lat:</b> ${props.latitud.toFixed(6)}<br>
+                <b>Lng:</b> ${props.longitud.toFixed(6)}
+            `;
+            layer.bindPopup(popupContent);
+        }
+    }).addTo(layerReportes);
+    
+    layerReportes.addTo(map);
+}
+
+loadLayers().then(() => loadReportes());
+
+// Control de capas
+document.getElementById("lyrAcuif").addEventListener("change", e => {
+    if (e.target.checked) layerAcuif.addTo(map); else map.removeLayer(layerAcuif);
+});
+document.getElementById("lyrGModelo").addEventListener("change", e => {
+    if (e.target.checked) layerGModelo.addTo(map); else map.removeLayer(layerGModelo);
+});
+document.getElementById("lyrPozos").addEventListener("change", e => {
+    if (e.target.checked) layerPozos.addTo(map); else map.removeLayer(layerPozos);
+});
+document.getElementById("lyrEtiquetas").addEventListener("change", e => {
+    if (e.target.checked) layerEtiquetas.addTo(map); else map.removeLayer(layerEtiquetas);
+});
+document.getElementById("lyrReportes").addEventListener("change", e => {
+    if (e.target.checked) layerReportes.addTo(map); else map.removeLayer(layerReportes);
+});
+
+// Abrir/Cerrar formulario
+document.getElementById("openFormBtn").addEventListener("click", () => {
+    document.getElementById("formBox").style.display = "block";
+});
+
+document.getElementById("cancelReporte").addEventListener("click", () => {
+    document.getElementById("formBox").style.display = "none";
+    document.getElementById("reporteForm").reset();
+    hideStatusMessage();
+    
+    // Limpiar marcador temporal y desactivar modo de selección
+    if (tempMarker) {
+        map.removeLayer(tempMarker);
+        tempMarker = null;
+    }
+    if (isSelectingLocation) {
+        isSelectingLocation = false;
+        const btn = document.getElementById("clickMapBtn");
+        btn.classList.remove("active");
+        btn.textContent = "🗺️ Seleccionar en el Mapa";
+        map.getContainer().style.cursor = "";
+    }
+});
+
+// Obtener ubicación del usuario
+document.getElementById("getLocationBtn").addEventListener("click", () => {
+    if (navigator.geolocation) {
+        showStatusMessage("Obteniendo ubicación...", "success");
+        navigator.geolocation.getCurrentPosition(
+            (position) => {
+                document.getElementById("latitud").value = position.coords.latitude.toFixed(6);
+                document.getElementById("longitud").value = position.coords.longitude.toFixed(6);
+                showStatusMessage("✓ Ubicación obtenida", "success");
+                
+                // Agregar marcador temporal en el mapa
+                if (tempMarker) map.removeLayer(tempMarker);
+                tempMarker = L.marker([position.coords.latitude, position.coords.longitude], {
+                    icon: L.icon({
+                        iconUrl: 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-2x-green.png',
+                        shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/0.7.7/images/marker-shadow.png',
+                        iconSize: [25, 41],
+                        iconAnchor: [12, 41],
+                        popupAnchor: [1, -34],
+                        shadowSize: [41, 41]
+                    })
+                }).addTo(map);
+                map.setView([position.coords.latitude, position.coords.longitude], 15);
+            },
+            (error) => {
+                showStatusMessage("Error al obtener ubicación: " + error.message, "error");
+            }
+        );
+    } else {
+        showStatusMessage("Geolocalización no disponible en este navegador", "error");
+    }
+});
+
+// Seleccionar ubicación haciendo clic en el mapa
+document.getElementById("clickMapBtn").addEventListener("click", () => {
+    isSelectingLocation = !isSelectingLocation;
+    const btn = document.getElementById("clickMapBtn");
+    
+    if (isSelectingLocation) {
+        btn.classList.add("active");
+        btn.textContent = "✓ Haz clic en el mapa";
+        map.getContainer().style.cursor = "crosshair";
+        showStatusMessage("Haz clic en el mapa para seleccionar ubicación", "success");
+    } else {
+        btn.classList.remove("active");
+        btn.textContent = "🗺️ Seleccionar en el Mapa";
+        map.getContainer().style.cursor = "";
+        hideStatusMessage();
+    }
+});
+
+// Evento de clic en el mapa para seleccionar ubicación
+map.on("click", (e) => {
+    if (isSelectingLocation) {
+        const lat = e.latlng.lat;
+        const lng = e.latlng.lng;
+        
+        // Actualizar campos del formulario
+        document.getElementById("latitud").value = lat.toFixed(6);
+        document.getElementById("longitud").value = lng.toFixed(6);
+        
+        // Remover marcador anterior si existe
+        if (tempMarker) {
+            map.removeLayer(tempMarker);
+        }
+        
+        // Agregar nuevo marcador temporal
+        tempMarker = L.marker([lat, lng], {
+            icon: L.icon({
+                iconUrl: 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-2x-green.png',
+                shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/0.7.7/images/marker-shadow.png',
+                iconSize: [25, 41],
+                iconAnchor: [12, 41],
+                popupAnchor: [1, -34],
+                shadowSize: [41, 41]
+            })
+        }).addTo(map).bindPopup("📍 Ubicación seleccionada").openPopup();
+        
+        // Desactivar modo de selección
+        isSelectingLocation = false;
+        const btn = document.getElementById("clickMapBtn");
+        btn.classList.remove("active");
+        btn.textContent = "🗺️ Seleccionar en el Mapa";
+        map.getContainer().style.cursor = "";
+        
+        showStatusMessage("✓ Ubicación seleccionada", "success");
+    }
+});
+
+// Enviar reporte
+document.getElementById("reporteForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    
+    const formData = {
+        nombre: document.getElementById("nombre").value,
+        tipo_requerimiento: document.getElementById("tipo_requerimiento").value,
+        comentarios: document.getElementById("comentarios").value,
+        latitud: parseFloat(document.getElementById("latitud").value),
+        longitud: parseFloat(document.getElementById("longitud").value)
+    };
+    
+    try {
+        showStatusMessage("Enviando reporte...", "success");
+        
+        const response = await fetch(`${SUPABASE_URL}/rest/v1/${TABLE_REPORTES}`, {
+            method: "POST",
+            headers: {
+                "apikey": SUPABASE_KEY,
+                "Authorization": "Bearer " + SUPABASE_KEY,
+                "Content-Type": "application/json",
+                "Prefer": "return=representation"
+            },
+            body: JSON.stringify(formData)
+        });
+        
+        if (response.ok) {
+            showStatusMessage("✓ Reporte enviado exitosamente", "success");
+            document.getElementById("reporteForm").reset();
+            
+            // Limpiar marcador temporal
+            if (tempMarker) {
+                map.removeLayer(tempMarker);
+                tempMarker = null;
+            }
+            
+            // Recargar capa de reportes
+            await loadReportes();
+            
+            // Cerrar formulario después de 2 segundos
+            setTimeout(() => {
+                document.getElementById("formBox").style.display = "none";
+                hideStatusMessage();
+            }, 2000);
+        } else {
+            const error = await response.json();
+            showStatusMessage("Error al enviar: " + (error.message || "Error desconocido"), "error");
+        }
+    } catch (error) {
+        showStatusMessage("Error de conexión: " + error.message, "error");
+    }
+});
+
+function showStatusMessage(message, type) {
+    const statusDiv = document.getElementById("statusMessage");
+    statusDiv.textContent = message;
+    statusDiv.className = "status-message status-" + type;
+    statusDiv.style.display = "block";
+}
+
+function hideStatusMessage() {
+    const statusDiv = document.getElementById("statusMessage");
+    statusDiv.style.display = "none";
+}
+
+// Funcionalidad de búsqueda
+function searchPozo() {
+    const searchValue = document.getElementById("searchInput").value.trim();
+    const resultSpan = document.getElementById("searchResult");
+    
+    if (!searchValue) {
+        resultSpan.textContent = "Ingresa un ID";
+        return;
+    }
+    
+    if (!pozosData) {
+        resultSpan.textContent = "Datos no cargados";
+        return;
+    }
+    
+    // Buscar el pozo
+    const found = pozosData.features.find(f => 
+        String(f.properties.id_pozo).toLowerCase() === searchValue.toLowerCase()
+    );
+    
+    if (found && found.geometry && found.geometry.coordinates) {
+        const coords = found.geometry.coordinates;
+        const latlng = [coords[1], coords[0]];
+        
+        // Hacer zoom al punto
+        map.setView(latlng, 15);
+        
+        // Actualizar el cuadro amarillo
+        document.getElementById("idPozoBox").innerHTML = "id_pozo: " + found.properties.id_pozo;
+        
+        // Mensaje de éxito
+        resultSpan.textContent = "✓ Encontrado";
+        resultSpan.style.color = "#4CAF50";
+        
+        // Abrir el popup del pozo
+        layerPozos.eachLayer(layer => {
+            if (layer.feature && layer.feature.properties.id_pozo === found.properties.id_pozo) {
+                layer.openPopup();
+            }
+        });
+    } else {
+        resultSpan.textContent = "No encontrado";
+        resultSpan.style.color = "#d32f2f";
+    }
+}
+
+document.getElementById("searchButton").addEventListener("click", searchPozo);
+document.getElementById("searchInput").addEventListener("keypress", e => {
+    if (e.key === "Enter") searchPozo();
+});
+</script>
+</body>
+</html>
